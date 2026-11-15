@@ -105,12 +105,12 @@ export default function Header() {
         </AnimatedLink>
 
         <AnimatedLink
-          href="/team"
+          href="/treatments"
           onClick={closeMenu}
           inAnimation={inAnimation}
           outAnimation={outAnimation}
         >
-          Our Team
+          Treatments
         </AnimatedLink>
 
         <AnimatedLink

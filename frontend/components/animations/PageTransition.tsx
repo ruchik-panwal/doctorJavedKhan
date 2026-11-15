@@ -7,13 +7,13 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 type NavigateFn = (href: string) => Promise<void> | void;
 let globalNavigate: NavigateFn | null = null;
 
 /**
- * Reusable function to trigger the full-screen wipe page transition anywhere in the app.
+ * Trigger the full-screen wipe page transition from anywhere in the app.
  *
  * Usage:
  *   import { navigateWithTransition } from "@/components/animations/PageTransition";
@@ -29,8 +29,9 @@ export const navigateWithTransition: NavigateFn = (href: string) => {
 
 // Expose globally on window for convenience
 if (typeof window !== "undefined") {
-  (window as unknown as { navigateWithTransition: NavigateFn }).navigateWithTransition =
-    navigateWithTransition;
+  (
+    window as unknown as { navigateWithTransition: NavigateFn }
+  ).navigateWithTransition = navigateWithTransition;
 }
 
 interface PageTransitionContextType {
@@ -45,139 +46,124 @@ const PageTransitionContext = createContext<PageTransitionContextType>({
 
 export const usePageTransition = () => useContext(PageTransitionContext);
 
+// --- Timing ---------------------------------------------------------------
+// Phase 1 (cover):  overlay rises from the bottom and covers the page.
+// Phase 2 (reveal): overlay keeps travelling upward and exits at the top,
+//                   uncovering the new page. One continuous direction of travel.
+const COVER_MS = 650;
+const REVEAL_MS = 750;
+const EASE = "cubic-bezier(0.76, 0, 0.24, 1)";
+const ROUTE_TIMEOUT_MS = 1500; // safety net if the route never reports in
+const QUERY_ONLY_WAIT_MS = 150; // same pathname, only ?query changed
+
+const slide = (overlay: HTMLElement, from: number, to: number, ms: number) =>
+  overlay.animate(
+    [
+      { transform: `translate3d(0, ${from}%, 0)` },
+      { transform: `translate3d(0, ${to}%, 0)` },
+    ],
+    { duration: ms, easing: EASE, fill: "forwards" }
+  );
+
+const nextFrames = (count = 2) =>
+  new Promise<void>((resolve) => {
+    const step = (n: number) =>
+      requestAnimationFrame(() => (n <= 1 ? resolve() : step(n - 1)));
+    step(count);
+  });
+
+const prefersReducedMotion = () =>
+  typeof window !== "undefined" &&
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 export default function PageTransitionProvider({
   children,
 }: {
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
 
   const overlayRef = useRef<HTMLDivElement>(null);
   const isTransitioningRef = useRef(false);
   const [isTransitioning, setIsTransitioning] = useState(false);
 
-  // Maintain displayed children so the outgoing page stays completely still underneath while the wipe plays
+  // Keep the outgoing page frozen underneath while the overlay covers it
   const [displayChildren, setDisplayChildren] = useState(children);
   const pendingChildrenRef = useRef<React.ReactNode>(children);
   pendingChildrenRef.current = children;
 
-  // Execute full-screen wipe transition
-  const executeTransition = async (targetUrl: string) => {
-    // 1. Block repeat clicks / multiple simultaneous transitions
-    if (isTransitioningRef.current) return;
+  // Resolved by the pathname effect once Next has delivered the new route
+  const routeReadyRef = useRef<(() => void) | null>(null);
+  const pathnameRef = useRef(pathname);
 
-    // Check if target is same as current URL
-    try {
-      const parsed = new URL(targetUrl, window.location.href);
-      const current = new URL(window.location.href);
-      if (
-        parsed.pathname === current.pathname &&
-        parsed.search === current.search
-      ) {
-        return;
-      }
-    } catch {
-      // ignore URL parse errors
-    }
+  useEffect(() => {
+    pathnameRef.current = pathname;
+    routeReadyRef.current?.();
+  }, [pathname]);
 
-    // 2. Respect prefers-reduced-motion: skip animation and navigate immediately
-    const prefersReducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const waitForRoute = (timeoutMs: number) =>
+    new Promise<void>((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        routeReadyRef.current = null;
+        resolve();
+      };
+      const timer = setTimeout(done, timeoutMs);
+      routeReadyRef.current = done;
+    });
 
-    if (prefersReducedMotion) {
-      router.push(targetUrl);
-      return;
-    }
-
+  /**
+   * Shared cover -> swap -> reveal sequence used by link clicks,
+   * programmatic navigation and back/forward.
+   */
+  const runTransition = async (swapRoute: () => Promise<void>) => {
     const overlay = overlayRef.current;
     if (!overlay) {
-      router.push(targetUrl);
+      await swapRoute();
       return;
     }
 
     isTransitioningRef.current = true;
     setIsTransitioning(true);
 
-    // Prepare overlay at bottom of viewport
     overlay.style.display = "block";
     overlay.style.pointerEvents = "auto";
-    overlay.style.transform = "translate3d(0, 100%, 0)";
 
-    // Run upward wipe: bottom to top
-    // Easing: cubic-bezier(0.7, 0, 0.1, 1) — quick start, fast middle, long soft ease-out
-    // Duration: 600ms (~0.6s)
-    // Leading edge: flat, straight horizontal line
-    const wipeAnimation = overlay.animate(
-      [
-        { transform: "translate3d(0, 100%, 0)" },
-        { transform: "translate3d(0, 0%, 0)" },
-      ],
-      {
-        duration: 600,
-        easing: "cubic-bezier(0.7, 0, 0.1, 1)",
-        fill: "forwards",
-      }
-    );
-
+    const cover = slide(overlay, 100, 0, COVER_MS);
     try {
-      await wipeAnimation.finished;
+      await cover.finished;
     } catch {
-      // animation aborted or finished
+      // animation interrupted
     }
 
-    // Overlay is now 100% covering the viewport below the fixed navbar.
-    // Swap the route while covered!
-    router.push(targetUrl);
+    // The page is fully covered: change route and reset scroll invisibly
+    await swapRoute();
 
-    // Reset scroll position to top
     window.scrollTo(0, 0);
-    const htmlLenis = (
+    const lenis = (
       window as unknown as {
         lenis?: {
           scrollTo: (y: number, opts?: { immediate: boolean }) => void;
         };
       }
     ).lenis;
-    if (htmlLenis && typeof htmlLenis.scrollTo === "function") {
-      htmlLenis.scrollTo(0, { immediate: true });
+    if (lenis && typeof lenis.scrollTo === "function") {
+      lenis.scrollTo(0, { immediate: true });
     }
 
-    // Wait for the new route content to be delivered by Next.js
-    await new Promise<void>((resolve) => {
-      let timeoutId: NodeJS.Timeout;
-      const checkInterval = setInterval(() => {
-        const currentPath = window.location.pathname;
-        const targetPath = new URL(targetUrl, window.location.href).pathname;
-        if (currentPath === targetPath || !isTransitioningRef.current) {
-          clearInterval(checkInterval);
-          clearTimeout(timeoutId);
-          resolve();
-        }
-      }, 25);
-
-      // Fallback safety timeout (600ms max)
-      timeoutId = setTimeout(() => {
-        clearInterval(checkInterval);
-        resolve();
-      }, 600);
-    });
-
-    // Update the displayed children to the new page content while still covered
     setDisplayChildren(pendingChildrenRef.current);
+    await nextFrames(2); // let the new page paint underneath
 
-    // Wait for browser paint so the new page renders cleanly underneath
-    await new Promise<void>((resolve) => {
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          resolve();
-        });
-      });
-    });
+    const reveal = slide(overlay, 0, -100, REVEAL_MS);
+    try {
+      await reveal.finished;
+    } catch {
+      // animation interrupted
+    }
 
-    // Remove the overlay and show the new page in its final state
-    wipeAnimation.cancel();
-    overlay.style.transform = "translate3d(0, 100%, 0)";
+    cover.cancel();
+    reveal.cancel();
     overlay.style.display = "none";
     overlay.style.pointerEvents = "none";
 
@@ -185,40 +171,75 @@ export default function PageTransitionProvider({
     setIsTransitioning(false);
   };
 
+  const executeTransition: NavigateFn = async (targetUrl) => {
+    if (isTransitioningRef.current) return;
+
+    let parsed: URL;
+    try {
+      parsed = new URL(targetUrl, window.location.href);
+    } catch {
+      router.push(targetUrl);
+      return;
+    }
+
+    const current = new URL(window.location.href);
+    if (
+      parsed.pathname === current.pathname &&
+      parsed.search === current.search
+    ) {
+      return;
+    }
+
+    if (prefersReducedMotion()) {
+      router.push(targetUrl);
+      return;
+    }
+
+    const samePath = parsed.pathname === current.pathname;
+
+    await runTransition(async () => {
+      const ready = waitForRoute(
+        samePath ? QUERY_ONLY_WAIT_MS : ROUTE_TIMEOUT_MS
+      );
+      router.push(targetUrl);
+      await ready;
+    });
+  };
+
+  // Always point at the latest closure so listeners never go stale
+  const executeRef = useRef(executeTransition);
+  executeRef.current = executeTransition;
+
   // Register global navigate function
   useEffect(() => {
-    globalNavigate = executeTransition;
+    globalNavigate = (href) => executeRef.current(href);
     return () => {
       globalNavigate = null;
     };
-  }, [router]);
+  }, []);
 
-  // Synchronize displayChildren when not transitioning
+  // Sync displayed children whenever we are not mid-transition
   useEffect(() => {
     if (!isTransitioningRef.current) {
       setDisplayChildren(children);
     }
   }, [children]);
 
-  // Hook into delegated link clicks across the site
+  // Delegated link clicks
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
-      // Only handle left clicks without modifier keys
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
         return;
       }
 
-      const target = (e.target as HTMLElement).closest("a");
-      if (!target) return;
+      const anchor = (e.target as HTMLElement).closest("a");
+      if (!anchor) return;
 
-      // Opt-out attribute
-      if (target.hasAttribute("data-no-transition")) return;
+      if (anchor.hasAttribute("data-no-transition")) return;
+      if (anchor.target && anchor.target !== "_self") return;
+      if (anchor.hasAttribute("download")) return;
 
-      // Ignore external or download links
-      if (target.target && target.target !== "_self") return;
-      if (target.hasAttribute("download")) return;
-
-      const href = target.getAttribute("href");
+      const href = anchor.getAttribute("href");
       if (
         !href ||
         href.startsWith("mailto:") ||
@@ -228,36 +249,29 @@ export default function PageTransitionProvider({
         return;
       }
 
-      // Origin check
-      let targetUrl: URL;
+      let url: URL;
       try {
-        targetUrl = new URL(target.href, window.location.href);
+        url = new URL(anchor.href, window.location.href);
       } catch {
         return;
       }
-      if (targetUrl.origin !== window.location.origin) return;
+      if (url.origin !== window.location.origin) return;
 
-      // Hash jump on current page (e.g. #gallery-content): let browser/Lenis handle scroll
-      if (
-        targetUrl.pathname === window.location.pathname &&
-        targetUrl.search === window.location.search &&
-        targetUrl.hash
-      ) {
-        return;
-      }
+      const sameDocument =
+        url.pathname === window.location.pathname &&
+        url.search === window.location.search;
 
-      // Same URL click: prevent default and do nothing
-      if (
-        targetUrl.pathname === window.location.pathname &&
-        targetUrl.search === window.location.search
-      ) {
+      // Hash jump on the current page: let the browser / Lenis scroll
+      if (sameDocument && url.hash) return;
+
+      // Same URL: do nothing
+      if (sameDocument) {
         e.preventDefault();
         return;
       }
 
-      // Internal page route change: run wipe transition!
       e.preventDefault();
-      executeTransition(target.href);
+      executeRef.current(anchor.href);
     };
 
     document.addEventListener("click", handleClick, { capture: true });
@@ -266,95 +280,45 @@ export default function PageTransitionProvider({
     };
   }, []);
 
-  // Hook into browser back/forward navigation (popstate)
+  // Browser back / forward
   useEffect(() => {
     const handlePopState = () => {
       if (isTransitioningRef.current) return;
+      if (prefersReducedMotion()) return;
+      // Hash-only history entries don't change the page
+      if (window.location.pathname === pathnameRef.current) return;
 
-      const prefersReducedMotion =
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (prefersReducedMotion) return;
-
-      const overlay = overlayRef.current;
-      if (!overlay) return;
-
-      isTransitioningRef.current = true;
-      setIsTransitioning(true);
-
-      overlay.style.display = "block";
-      overlay.style.pointerEvents = "auto";
-      overlay.style.transform = "translate3d(0, 100%, 0)";
-
-      const wipeAnimation = overlay.animate(
-        [
-          { transform: "translate3d(0, 100%, 0)" },
-          { transform: "translate3d(0, 0%, 0)" },
-        ],
-        {
-          duration: 600,
-          easing: "cubic-bezier(0.7, 0, 0.1, 1)",
-          fill: "forwards",
-        }
-      );
-
-      wipeAnimation.finished
-        .then(() => {
-          window.scrollTo(0, 0);
-          setDisplayChildren(pendingChildrenRef.current);
-          requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-              wipeAnimation.cancel();
-              overlay.style.transform = "translate3d(0, 100%, 0)";
-              overlay.style.display = "none";
-              overlay.style.pointerEvents = "none";
-              isTransitioningRef.current = false;
-              setIsTransitioning(false);
-            });
-          });
-        })
-        .catch(() => {
-          overlay.style.display = "none";
-          isTransitioningRef.current = false;
-          setIsTransitioning(false);
-        });
+      runTransition(async () => {
+        await waitForRoute(ROUTE_TIMEOUT_MS);
+      });
     };
 
     window.addEventListener("popstate", handlePopState);
     return () => {
       window.removeEventListener("popstate", handlePopState);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
     <PageTransitionContext.Provider
       value={{ navigate: executeTransition, isTransitioning }}
     >
-      {/* 
-        Full-viewport overlay for page transition:
-        - Fixed full viewport
-        - z-index 40: strictly below the fixed top navbar (z-50), above all page content (z-0 to z-30)
-        - Background: var(--background) (#F3F3EC)
-        - Leading edge: completely flat horizontal straight line (no curve, no rounded corners, no shadow)
-        - 60fps GPU acceleration via transform translate3d
+      {/*
+        Full-viewport wipe overlay:
+        - z-[200]: above the navbar and modals, so the header is covered
+          by the wipe instead of showing on top of it mid-transition
+        - bg-foreground: uses the theme's foreground colour
+        - Flat leading edge, GPU-accelerated via translate3d
       */}
       <div
         ref={overlayRef}
         id="page-transition-overlay"
         aria-hidden="true"
-        className="fixed inset-0 pointer-events-none"
+        className="fixed inset-0 z-200 bg-foreground pointer-events-none will-change-transform"
         style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: "var(--background)",
-          zIndex: 40,
           transform: "translate3d(0, 100%, 0)",
           display: "none",
-          willChange: "transform",
-          boxShadow: "none",
-          borderRadius: 0,
         }}
       />
       {displayChildren}

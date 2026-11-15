@@ -273,7 +273,7 @@ const CircularText = ({
       onPointerCancel={handleUp}
     >
       <motion.div
-        className="absolute inset-0 [transform-style:preserve-3d]"
+        className="absolute inset-0 transform-3d"
         style={{ rotateX: tiltX, rotateY: tiltY, scale }}
       >
         <div

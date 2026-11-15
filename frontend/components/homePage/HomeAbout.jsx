@@ -69,7 +69,7 @@ const Image1 = forwardRef((props, ref) => {
   return (
     <div
       ref={ref}
-      className="relative mx-auto aspect-[4/5] w-full transform-gpu overflow-hidden md:mx-0 lg:w-[70%]"
+      className="relative mx-auto aspect-4/5 w-full transform-gpu overflow-hidden md:mx-0 lg:w-[70%]"
     >
       <Image
         src={ABOUT_DATA.images.primary.src}
@@ -89,7 +89,7 @@ const Image2 = forwardRef((props, ref) => {
   return (
     <div
       ref={ref}
-      className="relative mt-10 hidden aspect-[2/1] w-full overflow-hidden lg:mt-20 lg:block"
+      className="relative mt-10 hidden aspect-2/1 w-full overflow-hidden lg:mt-20 lg:block"
     >
       <Image
         src={ABOUT_DATA.images.secondary.src}

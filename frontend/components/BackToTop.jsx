@@ -56,8 +56,13 @@ export default function BackToTop() {
       ref={buttonRef}
       onClick={handleScrollToTop}
       // Initialize hidden and pushed down 50px
-      style={{ opacity: 0, transform: "translateY(50px)", pointerEvents: "none" }}
-      className="fixed bottom-8 stackClass border border-black left-8 z-50 px-5 py-1 rounded-full flex items-center gap-1 cursor-pointer"
+      style={{ 
+        opacity: 0, 
+        transform: "translateY(50px)", 
+        pointerEvents: "none",
+        mixBlendMode: "difference" 
+      }}
+      className="fixed bottom-8 stackClass border border-white text-white left-8 z-50 px-5 py-1 rounded-full flex items-center gap-1 cursor-pointer"
     >
       Top
       <svg

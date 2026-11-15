@@ -1,14 +1,27 @@
 "use client";
 
-import { useRef } from "react";
+import { Fragment, useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-
 import Header from "../Header";
 
 gsap.registerPlugin(ScrollTrigger);
 
+//---------------------------------//
+const QUOTE = {
+  segments: [
+    { text: "You’re " },
+    { text: "braver", bold: true },
+    {
+      text: " than you believe, and stronger than you seem, and smarter than you ",
+    },
+    { text: "think.", bold: true },
+  ],
+};
+
+
+//---------------------------------//
 export default function QuoteSection() {
   const sectionRef = useRef(null);
   const quoteRef = useRef(null);
@@ -52,9 +65,17 @@ export default function QuoteSection() {
           ref={quoteRef}
           className="m-0 max-w-3xl font-tenor text-[clamp(1.8rem,4.8vw,3rem)] leading-tight tracking-tight"
         >
-          “You&apos;re <strong className="font-semibold">braver</strong> than
-          you believe, and stronger than you seem, and smarter than you{" "}
-          <strong className="font-semibold">think.</strong>”
+          “
+          {QUOTE.segments.map((segment, i) =>
+            segment.bold ? (
+              <strong key={i} className="font-semibold">
+                {segment.text}
+              </strong>
+            ) : (
+              <Fragment key={i}>{segment.text}</Fragment>
+            ),
+          )}
+          ”
         </blockquote>
       </section>
     </div>

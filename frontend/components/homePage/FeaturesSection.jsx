@@ -26,13 +26,13 @@ export default function FeaturesSection() {
       <div className="contents md:flex md:w-full md:flex-1 md:flex-col md:justify-between md:gap-10 md:py-4">
         
         {/* 1. Title (Top on mobile) */}
-        <h2 className="order-1 m-0 whitespace-pre-line text-center font-tenor text-[clamp(3.5rem,7.6vw,5.75rem)] leading-[0.86] tracking-tight text-[#11152c] md:text-left">
+        <h2 className="order-1 m-0 whitespace-pre-line text-center font-tenor text-[clamp(3.5rem,7.6vw,5.75rem)] leading-[0.86] tracking-[-9%] text-[#11152c] md:text-left">
           {SECTION_DATA.title}
         </h2>
 
         {/* 3. Para & Link (Bottom on mobile) */}
         <div className="order-3 flex flex-col items-center text-center font-stack text-sm leading-relaxed md:items-start md:text-left">
-          <p className="mb-3 max-w-[14rem]">
+          <p className="mb-3 max-w-56">
             {SECTION_DATA.description}
           </p>
           <Link
@@ -48,7 +48,7 @@ export default function FeaturesSection() {
       {/* 2. Right Column / Featured Image (Middle on mobile) */}
       <div className="order-2 flex w-full flex-1 items-center justify-center md:justify-end">
         <figure className="m-0 w-full text-center md:text-right">
-          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-sm">
+          <div className="relative aspect-4/3 w-full overflow-hidden rounded-sm">
             <Image
               src={SECTION_DATA.featuredEvent.image.src}
               alt={SECTION_DATA.featuredEvent.image.alt}

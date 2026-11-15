@@ -1,5 +1,6 @@
 'use client';
 
+import type { MouseEvent } from "react";
 import Header from "@/components/Header";
 import CircularText from "@/components/CircularText";
 import GalleryNewSection from "@/components/galleryPage/GalleryNewSection";
@@ -7,7 +8,7 @@ import GalleryMobileSlider from "@/components/galleryPage/GalleryMobileSlider";
 import SplitText from "@/components/SplitText";
 
 export default function GalleryPage() {
-  const handleScrollToGallery = (e) => {
+  const handleScrollToGallery = (e: MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
     const target = document.getElementById("gallery-content");
     if (target) {
