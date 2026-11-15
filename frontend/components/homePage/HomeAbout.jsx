@@ -32,7 +32,7 @@ export default function HomeAbout() {
   return (
     <section
       ref={aboutRef}
-      className="hero-about relative flex min-h-screen w-full flex-col items-center justify-center gap-10 overflow-hidden bg-background px-6 py-12 md:flex-row md:px-30 md:py-0 lg:gap-20"
+      className="hero-about relative flex min-h-screen w-full flex-col items-center justify-center md:gap-10 overflow-hidden bg-background px-6 py-12 md:flex-row md:px-30 md:py-0 lg:gap-20"
     >
       {/* Left Column */}
       <div className="flex h-full w-full flex-1 flex-col justify-center gap-5">
@@ -53,7 +53,7 @@ export default function HomeAbout() {
 
 const Overview = () => {
   return (
-    <div className="mt-10 flex h-auto w-full flex-col items-center md:mt-0 md:flex-row md:items-start lg:mt-20">
+    <div className="mt-0 flex h-auto w-full flex-col items-center md:mt-0 md:flex-row md:items-start lg:mt-20">
       <div className="mb-2 w-full shrink-0 p-1 text-center font-stack text-[0.8rem] font-extralight underline md:mb-0 md:mr-5 md:w-24 md:text-left md:no-underline lg:w-32">
         {ABOUT_DATA.overview.label}
       </div>
