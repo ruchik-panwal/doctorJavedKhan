@@ -2,6 +2,7 @@ import Header from "@/components/Header";
 import DentalHero from "@/components/royalDentalPage/DentalHero"
 import Clinic from "@/components/royalDentalPage/Clinic"
 import Treatement from "@/components/royalDentalPage/Treatement"
+import Footer from "@/components/Footer"
 
 export default function RoyalDentalCare() {
   return (
@@ -9,6 +10,7 @@ export default function RoyalDentalCare() {
         <DentalHero />
         <Clinic />
         <Treatement />
+        <Footer />
     </div>
   );
 }

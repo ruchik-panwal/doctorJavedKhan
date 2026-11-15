@@ -9,7 +9,7 @@ export default function Treatement() {
   const [activeImage, setActiveImage] = useState(treatmentsData[0].image);
 
   return (
-    <div className="min-h-screen w-full bg-[#f3efe8] p-4 md:p-10 lg:p-20 flex flex-col relative">
+    <div className="min-h-screen w-full  p-4 md:p-10 lg:p-20 flex flex-col relative">
       <div className="w-full font-tenor tracking-[-10%] font-regular text-4xl md:text-5xl lg:text-[5rem] mb-6 md:mb-10 text-center md:text-left">
         Our Treatments
       </div>

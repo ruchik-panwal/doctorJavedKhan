@@ -15,20 +15,18 @@ const ScrollExpand = ({
   poster = '',
   alt = '',
   title = '',
-  scrollHint = '',
   header,
   startWidth = 42,
-  startHeight = 58,
+  startHeight, // Intercepts the old prop to prevent Next.js DOM errors
   startRadius = 24,
   endRadius = 0,
   mediaZoom = 1.35,
+  titleZoom = 2.5,
   scrollDistance = 1.2,
   holdDistance = 0.35,
   smoothing = 0.1,
-  overlayScrim = 0.45,
   useWindowScroll = false,
   enabled = true,
-  children,
   className = '',
   style,
   ...rest
@@ -39,21 +37,19 @@ const ScrollExpand = ({
   const frameRef = useRef(null);
   const mediaRef = useRef(null);
   const titleRef = useRef(null);
-  const overlayRef = useRef(null);
-  const scrimRef = useRef(null);
-  const hintRef = useRef(null);
+  
+  const baseTitleSizeRef = useRef(64);
 
   const propsRef = useRef({});
   propsRef.current = {
     startWidth,
-    startHeight,
     startRadius,
     endRadius,
     mediaZoom,
+    titleZoom,
     scrollDistance,
     holdDistance,
     smoothing,
-    overlayScrim,
     useWindowScroll,
     enabled
   };
@@ -64,35 +60,35 @@ const ScrollExpand = ({
     if (!frame || !media) return;
     const c = propsRef.current;
 
-    const e = smoothstep(0, 1, p);
+    const imageE = smoothstep(0, 0.65, p);
+    const textE = smoothstep(0, 1, p);
 
-    const w = c.startWidth + (100 - c.startWidth) * e;
-    const h = c.startHeight + (100 - c.startHeight) * e;
-    const ix = Math.max(0, (100 - w) / 2);
-    const iy = Math.max(0, (100 - h) / 2);
-    const r = c.startRadius + (c.endRadius - c.startRadius) * e;
-    frame.style.clipPath = `inset(${iy}% ${ix}% ${iy}% ${ix}% round ${r}px)`;
+    const stageW = c.stageW || 1;
+    const stageH = c.stageH || 1;
+    const startSizePx = c.startSizePx || 100;
 
-    media.style.transform = `scale(${c.mediaZoom + (1 - c.mediaZoom) * e})`;
+    // Calculate pixel insets for the clip-path
+    // At progress 0: it shrinks down to startSizePx
+    // At progress 1: inset is 0px (full screen)
+    const currentInsetX = ((stageW - startSizePx) / 2) * (1 - imageE);
+    const currentInsetY = ((stageH - startSizePx) / 2) * (1 - imageE);
 
-    if (scrimRef.current) scrimRef.current.style.opacity = `${c.overlayScrim * e}`;
+    // Prevent negative insets
+    const ix = Math.max(0, currentInsetX);
+    const iy = Math.max(0, currentInsetY);
 
+    const r = c.startRadius + (c.endRadius - c.startRadius) * imageE;
+    
+    // Apply pixel-based clip-path
+    frame.style.clipPath = `inset(${iy}px ${ix}px ${iy}px ${ix}px round ${r}px)`;
+
+    // Apply media zoom
+    media.style.transform = `scale(${c.mediaZoom + (1 - c.mediaZoom) * imageE})`;
+
+    // Apply crisp font-scaling
     if (titleRef.current) {
-      const out = smoothstep(0.4, 0.88, p);
-      titleRef.current.style.opacity = `${1 - out}`;
-      titleRef.current.style.transform = `translate3d(0, ${-28 * out}px, 0) scale(${1 + 0.06 * out})`;
-    }
-
-    if (hintRef.current) {
-      const gone = smoothstep(0, 0.12, p);
-      hintRef.current.style.opacity = `${1 - gone}`;
-      hintRef.current.style.transform = `translate3d(0, ${8 * gone}px, 0)`;
-    }
-
-    if (overlayRef.current) {
-      const inn = smoothstep(0.68, 1, p);
-      overlayRef.current.style.opacity = `${inn}`;
-      overlayRef.current.style.transform = `translate3d(0, ${18 * (1 - inn)}px, 0)`;
+      const currentFontSize = baseTitleSizeRef.current * (1 + (c.titleZoom - 1) * textE);
+      titleRef.current.style.fontSize = `${currentFontSize}px`;
     }
   }, []);
 
@@ -114,11 +110,27 @@ const ScrollExpand = ({
       const c = propsRef.current;
       stageH = c.useWindowScroll ? window.innerHeight : root.clientHeight;
       if (stageH <= 0) return;
+      
+      const stageW = root.clientWidth || window.innerWidth;
+      
+      // Save dimensions to ref
+      c.stageW = stageW;
+      c.stageH = stageH;
+
+      // DETECT MOBILE (Portrait Mode)
+      const isPortrait = stageH > stageW;
+      
+      // If on mobile, 42% is too tiny. Bump the initial width up to 65%.
+      const activeStartWidth = isPortrait ? Math.max(c.startWidth, 65) : c.startWidth;
+      c.startSizePx = stageW * (activeStartWidth / 100);
+
       stage.style.height = `${stageH}px`;
       track.style.height = `${stageH * (1 + Math.max(0, c.scrollDistance) + Math.max(0, c.holdDistance))}px`;
 
-      const w = root.clientWidth || stageH;
-      stage.style.setProperty('--se-title-size', `${clamp(w * 0.075, 20, 84)}px`);
+      // Adjust the starting text size to look better on phones too
+      baseTitleSizeRef.current = isPortrait 
+        ? clamp(stageW * 0.1, 28, 64) 
+        : clamp(stageW * 0.075, 20, 84);
     };
 
     const readProgress = () => {
@@ -216,50 +228,27 @@ const ScrollExpand = ({
       {...rest}
     >
       <div ref={trackRef} className="relative w-full">
-        {/* Changed to flex flex-col so the header pushes the animation down */}
-        <div ref={stageRef} className="sticky top-0 w-full flex flex-col overflow-hidden [--se-title-size:4rem]">
+        <div ref={stageRef} className="sticky top-0 w-full flex flex-col overflow-hidden">
           
-          {/* Header naturally sits at the top and takes its own height */}
           {header && (
             <div className="relative w-full z-50 pointer-events-auto shrink-0">
               {header}
             </div>
           )}
 
-          {/* This wrapper takes up the remaining space below the header for the animation */}
           <div className="relative w-full flex-1 overflow-hidden">
             <div
               ref={frameRef}
-              className="absolute inset-0 [clip-path:inset(21%_29%_21%_29%_round_24px)] will-change-[clip-path]"
+              className="absolute inset-0 will-change-[clip-path]"
             >
               {media}
-              <div
-                ref={scrimRef}
-                className="absolute inset-0 opacity-0 pointer-events-none bg-[linear-gradient(to_top,rgba(0,0,0,0.75),rgba(0,0,0,0.1)_45%,rgba(0,0,0,0.35))]"
-              />
-              {children ? (
-                <div
-                  ref={overlayRef}
-                  className="absolute inset-0 flex flex-col items-center justify-center text-center p-[6%] opacity-0 will-change-[opacity,transform]"
-                >
-                  {children}
-                </div>
-              ) : null}
             </div>
             {title ? (
               <div
                 ref={titleRef}
-                className="absolute inset-0 flex items-center justify-center m-0 px-[6%] text-center font-bold leading-none tracking-[-0.03em] text-white [font-size:var(--se-title-size)] [text-shadow:0_2px_24px_rgba(0,0,0,0.45)] pointer-events-none will-change-[opacity,transform]"
+                className="absolute inset-0 flex items-center justify-center m-0 px-[6%] text-center font-bold leading-none tracking-[-6%] text-white [text-shadow:0_4px_32px_rgba(0,0,0,0.4)] pointer-events-none"
               >
                 {title}
-              </div>
-            ) : null}
-            {scrollHint ? (
-              <div
-                ref={hintRef}
-                className="absolute inset-x-0 bottom-5 text-center text-[0.8125rem] tracking-[0.02em] text-white/55 pointer-events-none will-change-[opacity,transform]"
-              >
-                {scrollHint}
               </div>
             ) : null}
           </div>
