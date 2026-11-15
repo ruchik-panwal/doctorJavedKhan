@@ -43,15 +43,21 @@ const CircularText = ({
     travel: 0,
     samples: []
   });
+  
   const [advances, setAdvances] = useState(null);
   const [settled, setSettled] = useState(false);
   const [dragging, setDragging] = useState(false);
+  
   const reduceMotion = useReducedMotion();
   const rotation = useMotionValue(0);
   const speed = useSpring(1, { stiffness: 60, damping: 18 });
   const scale = useSpring(1, { stiffness: 300, damping: 20 });
   const tiltX = useSpring(0, { stiffness: 150, damping: 18 });
   const tiltY = useSpring(0, { stiffness: 150, damping: 18 });
+
+  // Sanitize numeric props to prevent NaN math errors if passed as strings
+  const parsedSize = parseFloat(size) || 200;
+  const parsedFontSize = parseFloat(fontSize) || 24;
 
   const glyphs = useMemo(() => Array.from(text ?? ''), [text]);
   const copies = Math.max(1, Math.round(repeat) || 1);
@@ -64,15 +70,18 @@ const CircularText = ({
     const count = glyphs.length;
     if (!count) return [];
     if (fill) return letters.map((_, i) => startAngle + (360 / letters.length) * i);
+    
     const known = advances && advances.length === count ? advances : null;
-    const toDegrees = 180 / (Math.PI * Math.max(size / 2 - fontSize * 0.6, 1));
+    const toDegrees = 180 / (Math.PI * Math.max(parsedSize / 2 - parsedFontSize * 0.6, 1));
     const arcs = glyphs.map((glyph, i) => {
-      const width = known ? known[i] : fontSize * (glyph === ' ' ? 0.3 : 0.6);
-      return Math.max(0, width + letterSpacing * fontSize) * toDegrees;
+      const width = known ? known[i] : parsedFontSize * (glyph === ' ' ? 0.3 : 0.6);
+      return Math.max(0, width + letterSpacing * parsedFontSize) * toDegrees;
     });
+    
     const span = arcs.reduce((sum, arc) => sum + arc, 0);
     const fit = span > 0 ? Math.min(1, 360 / (span * copies)) : 1;
     const result = [];
+    
     for (let copy = 0; copy < copies; copy += 1) {
       let cursor = startAngle + (360 / copies) * copy - (arcs[0] * fit) / 2;
       for (let i = 0; i < count; i += 1) {
@@ -82,23 +91,29 @@ const CircularText = ({
       }
     }
     return result;
-  }, [glyphs, letters, copies, fill, startAngle, size, fontSize, letterSpacing, advances]);
+  }, [glyphs, letters, copies, fill, startAngle, parsedSize, parsedFontSize, letterSpacing, advances]);
 
   useIsomorphicLayoutEffect(() => {
     if (fill) return undefined;
+    
+    // Clear out old refs if text gets shorter
+    glyphRefs.current.length = glyphs.length;
+
     let alive = true;
     const measure = () => {
       if (!alive) return;
       const widths = glyphs.map((_, i) => glyphRefs.current[i]?.offsetWidth ?? 0);
       setAdvances(prev =>
-        prev && prev.length === widths.length && prev.every((width, i) => width === widths[i]) ? prev : widths);
+        prev && prev.length === widths.length && prev.every((width, i) => width === widths[i]) ? prev : widths
+      );
     };
     measure();
     document.fonts?.ready.then(measure).catch(() => {});
+    
     return () => {
       alive = false;
     };
-  }, [fill, glyphs, fontSize, fontWeight, className]);
+  }, [fill, glyphs, parsedFontSize, fontWeight, className]);
 
   useEffect(() => {
     const id = requestAnimationFrame(() => setSettled(true));
@@ -110,11 +125,13 @@ const CircularText = ({
     const state = stateRef.current;
     const turn = direction === 'counterclockwise' ? -1 : 1;
     state.cruise = spinDuration > 0 && !reduceMotion ? (360 / spinDuration) * turn : 0;
+    
     if (!root || reduceMotion) return undefined;
 
-    const spin = ({ delta }) => {
+    const spin = (info) => {
       if (state.dragging) return;
-      const dt = Math.min(delta, 100) / 1000;
+      // Fallback for delta in case it drops from the framer loop
+      const dt = Math.min(info.delta ?? 16, 100) / 1000;
       state.fling *= Math.exp(-dt / 0.7);
       if (Math.abs(state.fling) < 1) state.fling = 0;
       const velocity = state.cruise * speed.get() + state.fling;
@@ -128,6 +145,7 @@ const CircularText = ({
       if (running) frame.update(spin, true);
       else cancelFrame(spin);
     });
+    
     observer.observe(root);
 
     return () => {
@@ -209,7 +227,11 @@ const CircularText = ({
     state.angle = pointerAngle(e);
     state.travel = 0;
     state.samples = [[e.timeStamp, 0]];
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch (err) {
+      // Ignore capture errors on quick unmounts
+    }
     setDragging(true);
     applyScale();
   };
@@ -237,7 +259,7 @@ const CircularText = ({
         fontSize,
         fontWeight,
         color: color || undefined,
-        perspective: size * 2.5,
+        perspective: parsedSize * 2.5,
         cursor: draggable ? (dragging ? 'grabbing' : 'grab') : undefined,
         touchAction: draggable ? 'none' : undefined,
         userSelect: draggable ? 'none' : undefined,
@@ -248,30 +270,36 @@ const CircularText = ({
       onPointerMove={handleMove}
       onPointerDown={handleDown}
       onPointerUp={handleUp}
-      onPointerCancel={handleUp}>
+      onPointerCancel={handleUp}
+    >
       <motion.div
-        className="absolute inset-0 transform-3d"
-        style={{ rotateX: tiltX, rotateY: tiltY, scale }}>
+        className="absolute inset-0 [transform-style:preserve-3d]"
+        style={{ rotateX: tiltX, rotateY: tiltY, scale }}
+      >
         <div
           className="absolute inset-0 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
-          style={{ transform: tilt ? `rotateX(${tilt}deg)` : undefined }}>
+          style={{ transform: tilt ? `rotateX(${tilt}deg)` : undefined }}
+        >
           <span
-            className="absolute inset-[1.3em] rounded-full border-solid border-current pointer-events-none transition-opacity duration-400"
+            className="absolute inset-[1.3em] rounded-full  pointer-events-none transition-opacity duration-400"
             style={{
-              borderWidth: Math.max(1, fontSize / 16),
+              borderWidth: Math.max(1, parsedFontSize / 16),
               borderColor: ringColor || undefined,
               opacity: ring ? 1 : 0
-            }} />
+            }}
+          />
           <motion.div
-            className="absolute inset-0"
+            className="absolute inset-0 pointer-events-none"
             role="img"
             aria-label={text}
-            style={{ rotate: rotation }}>
+            style={{ rotate: rotation }}
+          >
             {letters.map((letter, i) => (
               <span
                 key={i}
                 className={`absolute inset-0 inline-block whitespace-pre ${settled ? LETTER_EASE : ''}`}
-                style={{ transform: `rotate(${angles[i] ?? 0}deg)` }}>
+                style={{ transform: `rotate(${angles[i] ?? 0}deg)` }}
+              >
                 <span
                   ref={
                     i < glyphs.length
@@ -279,7 +307,8 @@ const CircularText = ({
                           glyphRefs.current[i] = el;
                         }
                       : undefined
-                  }>
+                  }
+                >
                   {letter}
                 </span>
               </span>
@@ -287,7 +316,9 @@ const CircularText = ({
           </motion.div>
         </div>
         {children != null && children !== false ? (
-          <div className="absolute inset-0 flex items-center justify-center">{children}</div>
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-auto">
+            {children}
+          </div>
         ) : null}
       </motion.div>
     </div>

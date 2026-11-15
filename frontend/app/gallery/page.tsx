@@ -1,3 +1,5 @@
+'use client';
+
 import Header from "@/components/Header";
 import CircularText from "@/components/CircularText";
 import GalleryNewSection from "@/components/galleryPage/GalleryNewSection";
@@ -5,12 +7,19 @@ import GalleryMobileSlider from "@/components/galleryPage/GalleryMobileSlider";
 import SplitText from "@/components/SplitText";
 
 export default function GalleryPage() {
+  const handleScrollToGallery = (e) => {
+    e.preventDefault();
+    const target = document.getElementById("gallery-content");
+    if (target) {
+      target.scrollIntoView({ behavior: "smooth" });
+    }
+  };
+
   return (
     <main className="bg-background text-foreground">
-      {/* ── Fixed Header sits above in layout, spacer maintains scroll clearance ── */}
       <Header />
 
-      {/* ── Hero / Intro ── full-viewport below header ── */}
+      {/* ── Hero Section ── */}
       <section className="relative flex flex-1 flex-col items-center justify-center px-5 text-center min-h-svh">
         {/* @ts-expect-error SplitText is from JavaScript component */}
         <SplitText
@@ -32,8 +41,9 @@ export default function GalleryPage() {
 
         <a
           href="#gallery-content"
+          onClick={handleScrollToGallery}
           aria-label="Scroll down to the gallery"
-          className="absolute bottom-0 translate-y-1 rounded-full focus-visible:outline focus-visible:outline-offset-4 focus-visible:outline-current"
+          className="absolute bottom-0 translate-y-1 rounded-full focus-visible:outline focus-visible:outline-offset-4 focus-visible:outline-current cursor-pointer"
         >
           <CircularText
             text="* scroll down * scroll down "
@@ -65,15 +75,18 @@ export default function GalleryPage() {
         </a>
       </section>
 
-      {/* ── Desktop Gallery Section (md and above) ── */}
-      <div className="hidden md:block">
-        <GalleryNewSection />
-      </div>
+      {/* ── Gallery Section (Target for Scroll Link) ── */}
+      <section id="gallery-content" className="w-full relative">
+        {/* Desktop View */}
+        <div className="hidden md:block">
+          <GalleryNewSection />
+        </div>
 
-      {/* ── Mobile Gallery Slider (below md) ── */}
-      <div className="block md:hidden">
-        <GalleryMobileSlider />
-      </div>
+        {/* Mobile View */}
+        <div className="block md:hidden">
+          <GalleryMobileSlider />
+        </div>
+      </section>
     </main>
   );
 }

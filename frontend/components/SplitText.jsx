@@ -18,7 +18,8 @@ const KICK = 0.024;
 
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
-const fontsAreLoaded = () => typeof document !== 'undefined' && (!document.fonts || document.fonts.status === 'loaded');
+const fontsAreLoaded = () => 
+  typeof document !== 'undefined' && (!document.fonts || document.fonts.status === 'loaded');
 
 const waveEase = t => 1 - Math.cos(t * Math.PI * 1.5) * Math.pow(1 - t, 1.2);
 
@@ -109,6 +110,7 @@ const SplitText = ({
       const currentText = text ?? el?.textContent ?? '';
       if (!el || !currentText || !fontsLoaded) return;
       el.getBoundingClientRect();
+      
       if (!fontsAreLoaded()) {
         setFontsLoaded(false);
         return;
@@ -158,6 +160,7 @@ const SplitText = ({
       let raf = 0;
       let last = 0;
       let centers = null;
+      
       const lift = em * 0.2;
       const springs = [];
       const kicks = [];
@@ -327,17 +330,20 @@ const SplitText = ({
         charsClass: 'split-char',
         reduceWhiteSpace: false,
         onSplit: self => {
-          pieces = [self[unit], self.chars, self.words, self.lines].find(list => list.length) || [];
+          // BUG FIX: Added optional chaining (?.) so `list.length` doesn't crash on undefined segments
+          pieces = [self[unit], self.chars, self.words, self.lines].find(list => list?.length > 0) || [];
           movers = mask && self.masks?.length === pieces.length ? self.masks : pieces;
           order = gsap.utils.distribute({ each: delay / 1000, from: staggerFrom });
           centers = null;
           springs.length = 0;
           kicks.length = 0;
+          
           if (busy && busy !== intro) {
             busy.kill();
             busy = null;
           }
           if (revealed) return undefined;
+          
           intro = reveal(true, {
             scrollTrigger:
               trigger === 'load'
@@ -355,6 +361,7 @@ const SplitText = ({
           return intro;
         }
       });
+      
       setReady(true);
       if (revealed) queue();
 
