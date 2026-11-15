@@ -2,7 +2,7 @@ import Image from "next/image";
 
 export default function Footer() {
   return (
-    <div className="relative overflow-hidden bg-[#1A1A1A] text-[#D8D8D8] min-h-[45vh] md:h-[80vh] border-t border-background flex flex-col justify-end items-center w-full pt-16 md:pt-0">
+    <div className="relative overflow-hidden bg-[#1A1A1A] text-[#D8D8D8] min-h-[45vh] md:h-[80vh] border-t border-background/20 flex flex-col justify-end items-center w-full pt-16 md:pt-0">
       
       {/* Background SVG Logo */}
       <Image 
