@@ -90,14 +90,14 @@ function TestimonialCard({ testimonial }) {
   return (
     <article className="w-81.25 md:w-97.5 flex-none border border-[#b8b8af] rounded-xl p-4 md:p-5 bg-transparent flex flex-col justify-between min-h-70 md:min-h-70">
       {/* Increased mobile text from 9px to 14px, and desktop to 15px */}
-      <p className="m-[0_0_18px] font-stack text-[10px] md:text-[10px] leading-[1.55] md:leading-[1.6] font-light wrap-words">
+      <p className="m-[0_0_18px] font-stack text-[14px] md:text-[16px] leading-[1.55] md:leading-[1.6] font-light wrap-words text-[#40403f]">
         {testimonial.text}
       </p>
 
       <div className="flex items-center justify-between gap-2 mt-auto">
         <div className="flex items-center gap-2 min-w-0">
           <Image
-            className="w-9 h-9 shrink-0 object-cover rounded-full bg-[#e0e0d8]"
+            className="w-12 h-12 shrink-0 object-cover rounded-full bg-[#e0e0d8]"
             src={testimonial.avatar}
             alt={`${testimonial.name} Profile Image`}
             width={36}
@@ -107,7 +107,7 @@ function TestimonialCard({ testimonial }) {
 
           <div className="flex flex-col min-w-0 gap-0.5">
             {/* Increased name text from 11px to 15px on mobile */}
-            <span className="text-[15px] md:text-[16px] tenorClass leading-[1.2] font-semibold">
+            <span className="text-[15px] md:text-[16px] font-tenor leading-[1.2] font-semibold">
               {testimonial.name}
             </span>
             {/* Increased handle text from 7px to 12px on mobile */}
@@ -154,19 +154,17 @@ function MarqueeRow({ testimonials, direction }) {
 
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 md:w-62.5 bg-linear-to-r from-background via-background/80 to-transparent"
+        className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 md:w-100 bg-linear-to-r from-background via-background/90 to-transparent"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 md:w-62.5 bg-linear-to-l from-background via-background/80 to-transparent"
+        className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 md:w-100 bg-linear-to-l from-background via-background/90 to-transparent"
       />
     </div>
   );
 }
 
 export default function WallOfLove() {
-  console.log("hmm");
-  
   return (
     <section className="w-full py-13.5 md:py-16 bg-background text-[#20201d]">
       <header className="text-center px-5 mb-9">
@@ -174,7 +172,7 @@ export default function WallOfLove() {
         <p className="m-[0_0_8px] text-[#77776f] text-[12px] md:text-[13px] font-semibold tracking-[0.12em]">
           WALL OF LOVE
         </p>
-        <h2 className="m-0 text-[clamp(23px,2.5vw,32px)] tenorClass uppercase leading-[1.2] tracking-[-0.045em] font-semibold">
+        <h2 className="m-0 -mt-2 text-[clamp(23px,2.5vw,32px)] tenorClass uppercase leading-[1.2] tracking-[-0.045em] font-semibold">
           Here’s why our patients keep smiling
         </h2>
       </header>
