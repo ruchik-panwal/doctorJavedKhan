@@ -68,7 +68,7 @@ export default function Footer() {
       </div>
 
       {/* Scaled down the VW text specifically for mobile so it doesn't get cut off */}
-      <div className="font-stack tracking-tighter md:tracking-[-0.08em] w-full text-center whitespace-nowrap mt-10 text-[12vw] sm:text-[12vw] md:text-[13.5vw] leading-none mb-6 md:mb-[-1vw] z-10">
+      <div className="font-stack tracking-tighter md:tracking-[-0.08em] w-full text-center whitespace-nowrap mt-10 text-[12vw] sm:text-[12vw] md:text-[13.5vw] leading-none mb-6 md:mb-[-1vw] z-10 select-none">
         Royal Dental Care
       </div>
     </div>

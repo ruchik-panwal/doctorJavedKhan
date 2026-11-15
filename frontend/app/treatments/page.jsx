@@ -8,7 +8,7 @@ export default function Treatments() {
   return (
     <div className=" flex flex-col items-center">
       <Header />
-      <div className="h-full w-full px-20">
+      <div className="h-full w-full px-5 md:px-20">
         <BGTShow />
       </div>
       <OtherTreatments />

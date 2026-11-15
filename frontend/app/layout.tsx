@@ -56,6 +56,7 @@ export default function RootLayout({
           <ScrollToTop />
           <SmoothScroll>{children}</SmoothScroll>
           <BackToTop />
+          <ContactIcon />
         </PageTransitionProvider>
       </body>
     </html>

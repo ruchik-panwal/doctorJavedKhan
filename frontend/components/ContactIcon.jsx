@@ -1,5 +1,9 @@
 "use client";
+
 import { useMagneticHover } from "./animations/contactIconAni"; // Adjust path as needed
+
+// Replace with your WhatsApp number (country code + number, digits only)
+const WHATSAPP_URL = "https://wa.me/YOUR_PHONE_NUMBER_HERE";
 
 export default function ContactIcon() {
   const { wrapperRef, outerRef, innerRef } = useMagneticHover();
@@ -7,27 +11,31 @@ export default function ContactIcon() {
   return (
     <a
       ref={wrapperRef}
-      href="https://wa.me/YOUR_PHONE_NUMBER_HERE" // Replace with your WhatsApp number (e.g., 1234567890)
+      href={WHATSAPP_URL}
       target="_blank"
       rel="noopener noreferrer"
-      // Added: fixed, bottom-8, right-8, and z-50 to pin it to the bottom right
-      className="fixed bottom-8 right-8 z-50 flex w-9.5 h-9.5 items-center justify-center cursor-pointer"
+      aria-label="Chat with us on WhatsApp"
+      // mix-blend-difference sits on the link itself so it blends with the page behind it:
+      // white shows as black on light pages and as white on dark pages.
+      className="fixed bottom-6 right-6 z-50 flex size-12 cursor-pointer items-center justify-center rounded-full mix-blend-difference focus-visible:outline focus-visible:outline-offset-4 focus-visible:outline-white md:bottom-8 md:right-8"
     >
-      {/* Outer border */}
+      {/* Outer hairline ring */}
       <div
         ref={outerRef}
-        className="absolute inset-0 rounded-full border border-black will-change-transform"
+        aria-hidden="true"
+        className="absolute inset-0 rounded-full border border-white/70 will-change-transform"
       ></div>
 
-      {/* Inner animated circle holding the SVG */}
+      {/* Inner solid disc; the icon is black so it reads as a cut-out */}
       <div
         ref={innerRef}
-        className="w-8 h-8 flex justify-center items-center rounded-full bg-black will-change-transform relative z-10"
+        className="relative z-10 flex size-9 items-center justify-center rounded-full bg-white will-change-transform"
       >
-        <img 
-          src="/icons/whatsappIconWhite.svg" 
-          alt="WhatsApp" 
-          className="w-5 h-5" 
+        <img
+          src="/icons/whatsappIconWhite.svg"
+          alt=""
+          aria-hidden="true"
+          className="size-4.5 brightness-0"
         />
       </div>
     </a>

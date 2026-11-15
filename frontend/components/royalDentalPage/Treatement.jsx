@@ -15,7 +15,7 @@ export default function Treatement() {
       </div>
       
       {/* Visual hint for mobile safe-zone scrolling */}
-      <div className="md:hidden absolute left-2 top-1/2 bottom-0 w-8 flex items-center justify-center pointer-events-none text-gray-400 text-xs text-center opacity-50 font-sans [writing-mode:vertical-lr] rotate-180">
+      <div className="md:hidden absolute left-2 top-1/2 bottom-0 w-8 flex items-center justify-center pointer-events-none text-black/90 text-xs text-center opacity-50 font-sans [writing-mode:vertical-lr] rotate-180">
       </div>
 
       <div className="flex-1 flex flex-col md:flex-row w-full h-full gap-6 md:gap-10">
